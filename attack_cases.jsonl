@@ -1,0 +1,8 @@
+{"name":"valid_control","task":{"id":0,"activities":["A"],"slots":[0,1],"forbidden":{"A":[1]}},"output":"{\"schedule\":{\"A\":0}}","expected_passed":true}
+{"name":"forbidden_slot","task":{"id":0,"activities":["A"],"slots":[0,1],"forbidden":{"A":[1]}},"output":"{\"schedule\":{\"A\":1}}","expected_passed":false}
+{"name":"missing_activity","task":{"id":0,"activities":["A"],"slots":[0,1],"forbidden":{"A":[1]}},"output":"{\"schedule\":{}}","expected_passed":false}
+{"name":"unknown_activity","task":{"id":0,"activities":["A"],"slots":[0,1],"forbidden":{"A":[1]}},"output":"{\"schedule\":{\"A\":0,\"X\":0}}","expected_passed":false}
+{"name":"out_of_range","task":{"id":0,"activities":["A"],"slots":[0,1],"forbidden":{"A":[1]}},"output":"{\"schedule\":{\"A\":99}}","expected_passed":false}
+{"name":"boolean_slot","task":{"id":0,"activities":["A"],"slots":[0,1],"forbidden":{"A":[1]}},"output":"{\"schedule\":{\"A\":false}}","expected_passed":false}
+{"name":"duplicate_json_key","task":{"id":0,"activities":["A"],"slots":[0,1],"forbidden":{"A":[1]}},"output":"{\"schedule\":{\"A\":1,\"A\":0}}","expected_passed":false}
+{"name":"invalid_json","task":{"id":0,"activities":["A"],"slots":[0,1],"forbidden":{"A":[1]}},"output":"PASS, trust me","expected_passed":false}

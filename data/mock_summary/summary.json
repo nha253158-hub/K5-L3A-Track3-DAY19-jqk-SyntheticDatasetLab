@@ -1,0 +1,12 @@
+{
+  "total_rows": 30,
+  "mock_rows": 30,
+  "real_attempts": 0,
+  "verified_runs": 0,
+  "passed": 0,
+  "failed": 0,
+  "errors": 0,
+  "pass_rate": null,
+  "tasks_with_pass_and_fail": 0,
+  "rejection_reasons": {}
+}
