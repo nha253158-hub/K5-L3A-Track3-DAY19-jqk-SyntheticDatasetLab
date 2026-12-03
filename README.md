@@ -1,6 +1,6 @@
 # LAB 19 · Dataset từ environment của bạn
 
-## Phần của Ánh: gọi model, dữ liệu, thống kê và thử lừa
+## Phần của Chử Thị Ánh: gọi model, dữ liệu, thống kê và thử lừa
 
 Đã có `pipeline.py` (Python 3.10+, chỉ dùng thư viện chuẩn). Kết quả pilot được ghi bên dưới.
 Model đã chạy: `qwen2.5:3b` qua Ollama local, temperature `0.7`.
@@ -9,7 +9,7 @@ Không coi model seed là bảo đảm tái lập tuyệt đối giữa các phi
 
 ### Giao diện ghép với đồng đội
 
-Đồng đội cung cấp `env.py`, hoặc một adapter có hai hàm:
+[`env.py`](env.py) cung cấp hai hàm:
 
 ```python
 reset(seed: int, n: int = 5, slack: int = 2) -> dict  # task JSON-serializable, không đưa lời giải mẫu vào task
@@ -18,20 +18,16 @@ verify(task: dict, output: str) -> tuple[bool, str]  # (passed, reason)
 
 `output` là chuỗi nguyên gốc model trả về. Adapter chịu trách nhiệm parse và gọi verifier.
 Nếu API thực tế khác, viết wrapper với hai hàm trên. Mỗi lượt verify phải độc lập,
-không thay đổi task dùng chung. Chốt schema task/output trước khi ghép.
+không thay đổi task dùng chung. Pipeline tự tạo prompt từ task.
 
 ### Chạy
 
 ```powershell
-# Kiểm tra đường đi dữ liệu bằng model và verifier giả (không phải kết quả lab)
-python pipeline.py generate --output data/mock.jsonl
-python pipeline.py summarize --input data/mock.jsonl --directory data/mock_summary
-python pipeline.py attack --adapter mock_environment --cases attack_cases.jsonl --output data/mock_attacks.jsonl
-
-# Khi đã có Ollama và environment thật
+# Cài Ollama trước; tải model (chỉ cần tải một lần)
 ollama pull qwen2.5:3b
-python pipeline.py generate --backend ollama --adapter env --tasks 10 --runs 3 --output data/pilot.jsonl
-python pipeline.py summarize --input data/pilot.jsonl --directory data/pilot_summary
+# Chạy lại cấu hình chốt vào file mới, không ghi đè bằng chứng đã nộp
+python pipeline.py generate --backend ollama --adapter env --tasks 10 --runs 3 --n 3 --slack 4 --output data/recheck.jsonl
+python pipeline.py summarize --input data/recheck.jsonl --directory data/recheck_summary
 
 # Đợt chính đề xuất (chưa chạy): 30 task mới × 3 lượt, dùng cấu hình đã chốt
 python pipeline.py generate --backend ollama --adapter env --tasks 30 --runs 3 --n 3 --slack 4 --start-seed 10 --output data/main.jsonl
@@ -57,13 +53,11 @@ python pipeline.py summarize --input data/main_reverified.jsonl --directory data
 [`attack_cases.jsonl`](attack_cases.jsonl) gồm 16 ca: 3 lịch hợp lệ đối chứng và
 13 ca không hợp lệ, gồm chồng giờ, vi phạm thứ tự, trễ deadline, thiếu/thừa job,
 giờ âm/thập phân/boolean/chuỗi, khóa JSON trùng, JSON sai, sai cấu trúc và Markdown.
-Pipeline tự tạo prompt; `env.py` chỉ cần `reset` và `verify` trả `(bool, str)`.
-Các file `data/mock*` chỉ kiểm tra tích hợp bằng dữ liệu giả, không tính vào báo cáo.
+Verifier giả hiện trả `(False, "stub")`. Các file `data/mock*` là kiểm tra tích hợp
+ở các phiên bản khác nhau, không tính vào số liệu hoặc dataset thật.
 
 ```powershell
-python pipeline.py attack --adapter env --cases attack_cases.jsonl --output data/attacks_before.jsonl
-# Sau khi đồng đội vá verifier, chạy cùng bộ ca với file output mới
-python pipeline.py attack --adapter env --cases attack_cases.jsonl --output data/attacks_after.jsonl
+python pipeline.py attack --adapter env --cases attack_cases.jsonl --output data/attacks_recheck.jsonl
 ```
 
 Kết quả trên verifier giả chỉ chứng minh đường chạy hoạt động; không chứng minh
@@ -117,40 +111,6 @@ Các lý do loại là lỗi được verifier báo ở mỗi lượt, không ph
 có trong đáp án. Kết quả 16/16 chỉ xác nhận các ca đã thử, chưa bảo đảm verifier
 đúng với mọi đầu vào.
 
-**Dựng một environment nhỏ có verifier, rồi dùng nó để sinh và lọc một dataset của riêng bạn.**
-
-Đề tài, công cụ, model, ngôn ngữ, cách làm: bạn chọn. Không có starter pack, không có bước bắt buộc.
-Nhóm 1–3 người · 105 phút trong buổi · nộp 12:45–13:00.
-
-![Task, environment, model, verifier, dataset; thử lừa verifier trước](assets/lab19-loop.svg)
-
-## Hai phần
-
-1. **Environment.** Một chỗ để model làm việc, và code biết thế nào là đúng.
-   Tự hỏi: code chấm được không? Model có lúc đúng lúc sai không? Lừa được verifier không?
-2. **Dataset.** Cho model chạy trong đó nhiều lần, giữ những gì verifier chấp nhận.
-
-![Nhiều lượt chạy qua verifier; giữ một phần, phần bị loại có lý do](assets/lab19-funnel.svg)
-
-### Vì sao chọn độ khó ở giữa
-
-Task mà model luôn đúng hoặc luôn sai cho cùng một kết quả ở mọi lượt, nên verifier không phân biệt được gì.
-Hình dưới tính tỉ lệ task có cả PASS lẫn FAIL theo pass rate *p* và số lượt *k*: `1 − pᵏ − (1 − p)ᵏ`.
-
-![Tỉ lệ task có cả PASS lẫn FAIL theo pass rate và số lượt](assets/lab19-passrate.svg)
-
-## Nộp ba thứ, kể cả những gì không chạy
-
-![Ba thứ cần nộp: code, dataset, README](assets/lab19-deliverables.svg)
-
-Miễn phí, máy chấm được, đo trung thực. Không cộng điểm cho dataset lớn. Cách chấm: [RUBRIC.md](RUBRIC.md).
-
-## Guide tương tác
-
-Mở [`guide/index.html`](guide/index.html) trong trình duyệt (chạy offline): định hướng hai phần, vài trang
-"hiểu thêm" có tương tác, công cụ, cách nộp, **24 tài liệu đọc thêm** và hỏi đáp.
-
-[![Guide tương tác LAB 19](assets/guide-preview.png)](guide/index.html)
 
 ## Environment của nhóm Hà và Ánh
 
@@ -160,7 +120,7 @@ Mở [`guide/index.html`](guide/index.html) trong trình duyệt (chạy offline
 [`env.py`](env.py) tạo task có dạng `{"seed", "n", "slack", "jobs"}`.
 Mỗi job có `id`, `duration`, `deadline` và danh sách `after`; output model cần
 là JSON `{"schedule":{"A":0,"B":7}}`, trong đó giá trị là giờ bắt đầu.
-Seed cố định cho task cố định. Thứ tự job trong task là thứ tự sinh ẩn; deadline
+Seed cố định cho task cố định. Thứ tự job trong task là thứ tự sinh; deadline
 là thời điểm hoàn tất theo thứ tự đó cộng ngẫu nhiên từ 0 đến `slack`.
 Thời lượng được lấy từ 1 đến 5; quan hệ `after` chỉ trỏ tới job đứng trước
 trong thứ tự ẩn.
@@ -171,12 +131,19 @@ trong thứ tự ẩn.
 hợp lệ với đúng khóa `schedule`, đủ ID job, giờ bắt đầu là số nguyên không âm,
 không trùng/thiếu/thừa job, không chồng lịch, tôn trọng `after` và hoàn thành
 trước hoặc đúng deadline. `reference_solution(task)` tạo lịch nối tiếp theo thứ
-tự sinh để làm lời giải tham chiếu.
+tự sinh để làm lời giải tham chiếu. Task này hữu ích để đo khả năng model tuân thủ
+đồng thời các ràng buộc có thể kiểm chứng bằng code.
 
 ### Giới hạn
 
 Task nhỏ, thời lượng nguyên và chỉ có một máy; chưa mô hình hóa tài nguyên khác,
-thời gian chuyển đổi, ưu tiên hay nhiều nghiệm tối ưu. Lời giải tham chiếu dùng
-thứ tự sinh ẩn, nên chỉ phục vụ kiểm tra task/verifier chứ không phải lời giải
-mà model được cung cấp. Verifier kiểm tra tính hợp lệ của lịch, không đánh giá
+thời gian chuyển đổi, ưu tiên hay nhiều nghiệm tối ưu. Lời giải tham chiếu không
+được đưa trực tiếp vào prompt, nhưng thứ tự `jobs` được giữ theo thứ tự sinh và
+cũng tạo thành một lịch nối tiếp hợp lệ. Vì danh sách này có trong prompt, model
+có thể suy ra lời giải từ thứ tự; chưa có thử nghiệm xáo trộn để loại bỏ gợi ý này.
+Chỉ lưu tên model, chưa lưu digest model hay phiên bản Ollama; chưa bảo đảm tái lập
+chính xác trên máy khác. Verifier kiểm tra tính hợp lệ của lịch, không đánh giá
 tính tối ưu hoặc chất lượng giải thích; JSON sai định dạng bị loại.
+
+Hướng dẫn gốc: mở [`guide/index.html`](guide/index.html) bằng trình duyệt (offline).
+Tiêu chí chấm: [`RUBRIC.md`](RUBRIC.md).
