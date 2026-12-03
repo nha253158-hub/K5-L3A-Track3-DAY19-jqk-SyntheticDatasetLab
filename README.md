@@ -1,5 +1,83 @@
 # LAB 19 · Dataset từ environment của bạn
 
+## Phần của Ánh: gọi model, dữ liệu, thống kê và thử lừa
+
+Đã có `pipeline.py` (Python 3.10+, chỉ dùng thư viện chuẩn). Chưa có số liệu model thật.
+Model dự kiến: `qwen2.5:3b` qua Ollama local; cần cài Ollama và tải model trước.
+Không coi model seed là bảo đảm tái lập tuyệt đối giữa các phiên bản/phần cứng.
+
+### Giao diện ghép với đồng đội
+
+Đồng đội cung cấp `environment.py`, hoặc một adapter có ba hàm:
+
+```python
+reset(seed: int) -> dict  # task JSON-serializable, không đưa lời giải mẫu vào task
+make_prompt(task: dict) -> str  # nêu đủ ràng buộc và định dạng đáp án
+verify(task: dict, output: str) -> dict  # {"passed": bool, "reason": str}
+```
+
+`output` là chuỗi nguyên gốc model trả về. Adapter chịu trách nhiệm parse và gọi verifier.
+Nếu API thực tế khác, viết wrapper với ba hàm trên. Mỗi lượt verify phải độc lập,
+không thay đổi task dùng chung. Chốt schema task/output trước khi ghép.
+
+### Chạy
+
+```powershell
+# Kiểm tra đường đi dữ liệu bằng model và verifier giả (không phải kết quả lab)
+python pipeline.py generate --output data/mock.jsonl
+python pipeline.py summarize --input data/mock.jsonl --directory data/mock_summary
+python pipeline.py attack --adapter mock_environment --cases attack_cases.jsonl --output data/mock_attacks.jsonl
+
+# Khi đã có Ollama và environment thật
+ollama pull qwen2.5:3b
+python pipeline.py generate --backend ollama --adapter environment --tasks 10 --runs 3 --output data/pilot.jsonl
+python pipeline.py summarize --input data/pilot.jsonl --directory data/pilot_summary
+
+# Đợt chính: ví dụ 30 task mới × 3 lượt; điều chỉnh theo thời gian pilot thực tế
+python pipeline.py generate --backend ollama --adapter environment --tasks 30 --runs 3 --start-seed 10 --output data/main.jsonl
+python pipeline.py summarize --input data/main.jsonl --directory data/main_summary
+```
+
+Lệnh generate không ghi đè file đã có; chọn tên mới nếu chạy lại.
+Mỗi dòng lưu `seed`, `run` (từ 0), `prompt`, `output`, `passed`, `reason`, cùng
+task, model seed, model, adapter, nhiệt độ, thời gian và trạng thái lỗi.
+Thống kê loại toàn bộ lượt mock, tách lỗi model/verifier khỏi FAIL chấm được,
+và xuất `accepted.jsonl`, `rejected.jsonl`, `errors.jsonl`, `summary.json`.
+Pass rate = PASS / số lượt verifier trả kết quả hợp lệ; lỗi được đếm riêng.
+Giữ nguyên JSONL gốc; mỗi đợt nên dùng một phiên bản verifier cố định và ghi lại commit.
+Nếu verifier được vá, đánh giá lại toàn bộ output cũ với phiên bản mới trước khi báo cáo.
+
+```powershell
+python pipeline.py reverify --adapter environment --input data/main.jsonl --output data/main_reverified.jsonl
+python pipeline.py summarize --input data/main_reverified.jsonl --directory data/final_summary
+```
+
+### Thử lừa verifier
+
+`attack_cases.jsonl` có 8 ca theo **schema minh họa**, gồm một đáp án đúng đối chứng,
+slot bị cấm, thiếu hoạt động, hoạt động lạ, slot ngoài miền, boolean giả số nguyên,
+khóa JSON trùng và văn bản không phải JSON. Đây là chính sách kiểm tra đề xuất,
+cần thống nhất với đồng đội, đặc biệt quy định khóa trùng và trường thừa.
+Khi schema thật có mặt, chuyển các ca sang task thật, thêm xung đột tài nguyên,
+vi phạm thứ tự/thời lượng và một lịch đúng lấy từ lời giải mẫu.
+
+```powershell
+python pipeline.py attack --adapter environment --cases attack_cases.jsonl --output data/attacks_before.jsonl
+# Sau khi đồng đội vá verifier, chạy cùng bộ ca với file output mới
+python pipeline.py attack --adapter environment --cases attack_cases.jsonl --output data/attacks_after.jsonl
+```
+
+Kết quả trên verifier giả chỉ chứng minh đường chạy hoạt động; không chứng minh
+verifier thật có lỗi. Không đưa lời giải mẫu vào prompt gọi model.
+
+### Số liệu và kết quả thử lừa để nộp
+
+Chưa chạy model/verifier thật nên chưa có pass rate hay dataset được xác nhận.
+Sau khi chạy, điền số từ `summary.json`: số task, lượt/task, tổng lượt, PASS,
+FAIL, lỗi, tỷ lệ PASS, số task có cả PASS và FAIL, lý do loại phổ biến.
+Với từng ca thử lừa, ghi expected/actual, lý do, kết quả trước/sau bản vá;
+báo cả lỗi verifier và ca chưa sửa được. Ghi rõ model, cấu hình và phiên bản verifier.
+
 **Dựng một environment nhỏ có verifier, rồi dùng nó để sinh và lọc một dataset của riêng bạn.**
 
 Đề tài, công cụ, model, ngôn ngữ, cách làm: bạn chọn. Không có starter pack, không có bước bắt buộc.
