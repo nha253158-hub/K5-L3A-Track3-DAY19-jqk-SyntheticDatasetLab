@@ -23,13 +23,13 @@ Vai do nhóm tự chia theo hai phần của lab:
 
 | STT | Họ và tên         | MSSV     | Vai                               |
 | --: | ----------------- | -------- | --------------------------------- |
-|   1 | Nguyễn Thị Thu Hà | 23001603 | Environment, verifier             |
+|   1 | Nguyễn Thị Thu Hà | 2A202603719 | Environment, verifier             |
 |   2 | Chử Thị Ánh       | 2A202603360 | Dataset, thử lừa verifier, README |
 |   3 |                   |          |                                   |
 
 ## Cá nhân
 
-## NguyenThiThuHa-23001603
+## NguyenThiThuHa-2A202603719
 
 ### Phần việc phụ trách
 
