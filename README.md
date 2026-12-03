@@ -1,8 +1,11 @@
 # LAB 19 · Dataset từ environment của bạn
 
-## Phần của Chử Thị Ánh: gọi model, dữ liệu, thống kê và thử lừa
+## Tổng quan và phân công nhóm
 
-Đã có `pipeline.py` (Python 3.10+, chỉ dùng thư viện chuẩn). Kết quả pilot được ghi bên dưới.
+Đã có `pipeline.py` (Python 3.10+, chỉ dùng thư viện chuẩn). Kết quả pilot và đợt chính được ghi bên dưới.
+Phân công: Hà làm environment, verifier và lời giải mẫu; Chử Thị Ánh làm phần gọi
+model, dữ liệu, thống kê và thử lừa. Nhóm dùng Codex hỗ trợ viết code, kiểm tra
+dữ liệu và biên soạn README; các thành viên chịu trách nhiệm kiểm tra kết quả.
 Model đã chạy: `qwen2.5:3b` qua Ollama local, temperature `0.7`.
 Cấu hình chốt: **`n=3`, `slack=4`, mỗi task 3 lượt**.
 Không coi model seed là bảo đảm tái lập tuyệt đối giữa các phiên bản/phần cứng.
@@ -29,9 +32,9 @@ ollama pull qwen2.5:3b
 python pipeline.py generate --backend ollama --adapter env --tasks 10 --runs 3 --n 3 --slack 4 --output data/recheck.jsonl
 python pipeline.py summarize --input data/recheck.jsonl --directory data/recheck_summary
 
-# Đợt chính đề xuất (chưa chạy): 30 task mới × 3 lượt, dùng cấu hình đã chốt
-python pipeline.py generate --backend ollama --adapter env --tasks 30 --runs 3 --n 3 --slack 4 --start-seed 10 --output data/main.jsonl
-python pipeline.py summarize --input data/main.jsonl --directory data/main_summary
+# Tái chạy đợt chính vào file mới: 30 task × 3 lượt, seed 100–129
+python pipeline.py generate --backend ollama --adapter env --tasks 30 --runs 3 --n 3 --slack 4 --start-seed 100 --output data/main_shuffled_recheck.jsonl
+python pipeline.py summarize --input data/main_shuffled_recheck.jsonl --directory data/main_shuffled_recheck_summary
 ```
 
 Lệnh generate không ghi đè file đã có; chọn tên mới nếu chạy lại.
@@ -44,7 +47,7 @@ Giữ nguyên JSONL gốc; mỗi đợt nên dùng một phiên bản verifier c
 Nếu verifier được vá, đánh giá lại toàn bộ output cũ với phiên bản mới trước khi báo cáo.
 
 ```powershell
-python pipeline.py reverify --adapter env --input data/main.jsonl --output data/main_reverified.jsonl
+python pipeline.py reverify --adapter env --input data/main_shuffled.jsonl --output data/main_reverified.jsonl
 python pipeline.py summarize --input data/main_reverified.jsonl --directory data/final_summary
 ```
 
@@ -63,54 +66,57 @@ python pipeline.py attack --adapter env --cases attack_cases.jsonl --output data
 Kết quả trên verifier giả chỉ chứng minh đường chạy hoạt động; không chứng minh
 verifier thật có lỗi. Không đưa lời giải mẫu vào prompt gọi model.
 
-### Số liệu và kết quả thử lừa để nộp
+### Pilot sau khi sửa lộ thứ tự job
 
-Ba đợt pilot đều dùng seed 0–9, 10 task × 3 lượt, cùng model và temperature;
-không có lỗi thực thi hoặc dữ liệu mock. Số liệu được tính từ các JSONL trong repo.
+Commit `fbbc1ab` xáo trộn danh sách `jobs` sau khi sinh task. Chạy lại ba pilot
+trên seed 0–9, mỗi cấu hình 10 task × 3 lượt, cùng model và temperature.
 
-| Cấu hình | Lượt chạy | PASS | FAIL | Tỷ lệ PASS | Task có cả PASS và FAIL |
-|---|---:|---:|---:|---:|---:|
-| `n=5, slack=2` | 30 | 3 | 27 | 10% | 0 |
-| `n=5, slack=4` | 30 | 3 | 27 | 10% | 0 |
-| **`n=3, slack=4` (chốt)** | **30** | **12** | **18** | **40%** | **2** |
+| Cấu hình | Tổng lượt | PASS | FAIL | Lỗi | Tỷ lệ PASS | Task có cả PASS/FAIL |
+|---|---:|---:|---:|---:|---:|---:|
+| `n=5, slack=2` | 30 | 0 | 29 | 1 | 0% (0/29) | 0 |
+| `n=5, slack=4` | 30 | 0 | 30 | 0 | 0% | 0 |
+| **`n=3, slack=4` (chốt)** | **30** | **3** | **27** | **0** | **10%** | **2** |
 
-| Cấu hình | Chồng giờ | Trễ deadline | Khóa JSON trùng | Vi phạm thứ tự |
-|---|---:|---:|---:|---:|
-| `n=5, slack=2` | 18 | 6 | 3 | 0 |
-| `n=5, slack=4` | 27 | 0 | 0 | 0 |
-| `n=3, slack=4` | 9 | 8 | 0 | 1 |
+Lỗi duy nhất là timeout khi gọi model, không tính là đáp án FAIL. Chốt `n=3,
+slack=4` vì đây là cấu hình duy nhất trong ba cấu hình có PASS và task cho cả
+PASS lẫn FAIL; độ khó vẫn cao. Không dùng kết quả đợt chính để chọn lại cấu hình.
 
-Chọn `n=3, slack=4` vì pilot đạt 40% PASS và có 2 task mà model lúc đúng lúc sai.
-Tăng slack riêng lẻ chưa cải thiện tỷ lệ PASS trong thử nghiệm này. Đây là kết quả
-trên mẫu nhỏ dùng để chọn cấu hình, chưa phải đánh giá trên task mới.
-Chưa có kết quả đợt chính 30 task mới × 3 lượt; không báo cáo đợt này như đã chạy.
+### Kết quả đợt chính và dataset nộp
 
-Dataset đã lọc ở cấu hình chốt hiện có **12 mẫu PASS**, giữ theo lượt chạy, chưa
-khử trùng lặp. Đây là dữ liệu từ pilot chọn cấu hình, không phải tập đánh giá độc lập.
+Đợt chính dùng **30 task mới, seed 100–129**, mỗi task 3 lượt: **90 lượt**,
+**20 PASS (22,22%)**, **70 FAIL**, **0 lỗi thực thi**. Có **4/30 task** xuất hiện
+cả PASS và FAIL. Các lý do loại gồm **48 trễ deadline**, **16 chồng giờ** và
+**6 vi phạm thứ tự**. Đây là lỗi đầu tiên verifier báo, không phải mọi lỗi trong đáp án.
+
+Dataset nộp gồm **20 mẫu PASS theo lượt chạy, chưa khử trùng lặp**, lấy riêng từ
+đợt chính; 70 mẫu FAIL kèm lý do được lưu để đối chiếu. Không gộp pilot hoặc mock
+vào số liệu đợt chính.
 
 | Bằng chứng | File |
 |---|---|
-| Pilot `n=5, slack=2` | [JSONL gốc](data/pilot.jsonl), [thống kê](data/pilot_summary/summary.json) |
-| Pilot `n=5, slack=4` | [JSONL gốc](data/pilot_slack4.jsonl), [thống kê](data/pilot_slack4_summary/summary.json) |
-| Pilot chốt `n=3, slack=4` | [JSONL gốc](data/pilot_n3_slack4.jsonl), [thống kê](data/pilot_n3_slack4_summary/summary.json) |
-| Dataset đã lọc | [12 mẫu PASS](data/pilot_n3_slack4_summary/accepted.jsonl), [18 mẫu FAIL kèm lý do](data/pilot_n3_slack4_summary/rejected.jsonl) |
-| Thử verifier | [16 kết quả](data/attacks_before.jsonl) |
+| Pilot `n=5, slack=2` mới | [JSONL](data/shuffled_n5_s2.jsonl), [thống kê](data/shuffled_n5_s2_summary/summary.json), [lỗi timeout](data/shuffled_n5_s2_summary/errors.jsonl) |
+| Pilot `n=5, slack=4` mới | [JSONL](data/shuffled_n5_s4.jsonl), [thống kê](data/shuffled_n5_s4_summary/summary.json) |
+| Pilot `n=3, slack=4` mới | [JSONL](data/shuffled_n3_s4.jsonl), [thống kê](data/shuffled_n3_s4_summary/summary.json) |
+| Đợt chính | [90 lượt gốc](data/main_shuffled.jsonl), [thống kê](data/main_shuffled_summary/summary.json) |
+| Dataset nộp | [20 mẫu PASS](data/main_shuffled_summary/accepted.jsonl), [70 mẫu FAIL](data/main_shuffled_summary/rejected.jsonl) |
+| Thử verifier hiện tại | [16 kết quả](data/attacks_shuffled.jsonl) |
 
-Bộ thử verifier đạt **16/16 đúng kỳ vọng**: chấp nhận 3 lịch hợp lệ, từ chối 13 ca
-không hợp lệ; không chấp nhận sai và không có lỗi thực thi trong bộ ca này.
-Chưa có bằng chứng trước/sau bản vá, nên không kết luận bộ thử đã dẫn tới một bản vá.
+Đã đối chiếu task với `reset`, chấm lại các output có trạng thái hợp lệ bằng
+`env.py` tại commit `fbbc1ab`, và kiểm tra dataset lọc, lý do loại, số task có cả
+PASS/FAIL của 180 lượt mới; kết quả khớp dữ liệu đã lưu.
 
-Kiểm tra trước khi nộp: đã chấm lại 90 output bằng `env.py` tại commit `d0da914`,
-đối chiếu task với `reset`, kiểm tra lời giải tham chiếu, tính lại số PASS/FAIL,
-lý do loại và số task có cả PASS/FAIL; kết quả khớp toàn bộ file thống kê và dataset
-đã lọc. Chạy lại 16 ca thử cũng khớp kết quả đã lưu.
-Nhóm cần kiểm chéo lần cuối các phần task, verifier, giới hạn và quyết định có chạy
-thêm đợt chính trước khi nộp.
+Bộ thử verifier chạy lại đạt **16/16 đúng kỳ vọng**: chấp nhận 3 lịch đối chứng,
+từ chối 13 ca không hợp lệ, không có lỗi thực thi hoặc chấp nhận sai trong bộ ca.
+Kết quả chỉ xác nhận các ca đã thử, không chứng minh verifier đúng với mọi đầu vào.
+Không có bằng chứng trước/sau một bản vá verifier, nên không kết luận đã vá lỗi
+verifier từ bộ thử này; bản sửa thứ tự job là thay đổi bộ sinh task.
 
-Các lý do loại là lỗi được verifier báo ở mỗi lượt, không phải toàn bộ lỗi có thể
-có trong đáp án. Kết quả 16/16 chỉ xác nhận các ca đã thử, chưa bảo đảm verifier
-đúng với mọi đầu vào.
+### Lịch sử trước khi sửa (không dùng để chốt cấu hình hoặc làm dataset nộp)
 
+Các file `data/pilot*.jsonl` cũ dùng thứ tự `jobs` làm lộ một lịch hợp lệ.
+Ba cấu hình `n=5, slack=2`; `n=5, slack=4`; `n=3, slack=4` từng đạt lần lượt
+3/30 (10%), 3/30 (10%), 12/30 (40%). Đây là số liệu lịch sử có gợi ý lời giải,
+không so sánh như kết quả trên cùng một phiên bản environment với đợt mới.
 
 ## Environment của nhóm Hà và Ánh
 
@@ -130,17 +136,18 @@ trong thứ tự ẩn.
 `verify(task, output)` nhận text thô và trả `(passed, reason)`. PASS yêu cầu JSON
 hợp lệ với đúng khóa `schedule`, đủ ID job, giờ bắt đầu là số nguyên không âm,
 không trùng/thiếu/thừa job, không chồng lịch, tôn trọng `after` và hoàn thành
-trước hoặc đúng deadline. `reference_solution(task)` tạo lịch nối tiếp theo thứ
-tự sinh để làm lời giải tham chiếu. Task này hữu ích để đo khả năng model tuân thủ
+trước hoặc đúng deadline. `reference_solution(task)` duyệt các hoán vị để tìm
+một lịch nối tiếp hợp lệ làm lời giải tham chiếu. Task này hữu ích để đo khả năng model tuân thủ
 đồng thời các ràng buộc có thể kiểm chứng bằng code.
 
 ### Giới hạn
 
 Task nhỏ, thời lượng nguyên và chỉ có một máy; chưa mô hình hóa tài nguyên khác,
 thời gian chuyển đổi, ưu tiên hay nhiều nghiệm tối ưu. Lời giải tham chiếu không
-được đưa trực tiếp vào prompt, nhưng thứ tự `jobs` được giữ theo thứ tự sinh và
-cũng tạo thành một lịch nối tiếp hợp lệ. Vì danh sách này có trong prompt, model
-có thể suy ra lời giải từ thứ tự; chưa có thử nghiệm xáo trộn để loại bỏ gợi ý này.
+được đưa vào prompt; thứ tự `jobs` hiện được xáo trộn để bỏ gợi ý trực tiếp từ
+thứ tự sinh. Deadline và quan hệ `after` vẫn có thể cung cấp tín hiệu về thứ tự,
+đây là thông tin hợp lệ của bài toán. Số task còn nhỏ, chưa đánh giá tổng quát hóa
+trên bài toán thực tế hoặc các họ ràng buộc khác.
 Chỉ lưu tên model, chưa lưu digest model hay phiên bản Ollama; chưa bảo đảm tái lập
 chính xác trên máy khác. Verifier kiểm tra tính hợp lệ của lịch, không đánh giá
 tính tối ưu hoặc chất lượng giải thích; JSON sai định dạng bị loại.

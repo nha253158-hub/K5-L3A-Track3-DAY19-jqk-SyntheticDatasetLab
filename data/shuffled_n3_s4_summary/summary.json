@@ -1,0 +1,25 @@
+{
+  "total_rows": 30,
+  "mock_rows": 0,
+  "real_attempts": 30,
+  "verified_runs": 30,
+  "passed": 3,
+  "failed": 27,
+  "errors": 0,
+  "pass_rate": 0.1,
+  "tasks_with_pass_and_fail": 2,
+  "rejection_reasons": {
+    "C và A bị chồng giờ": 3,
+    "A bắt đầu trước khi C hoàn tất": 3,
+    "B và C bị chồng giờ": 1,
+    "C trễ deadline (7 > 6)": 2,
+    "C bắt đầu trước khi B hoàn tất": 3,
+    "A và C bị chồng giờ": 1,
+    "B bắt đầu trước khi C hoàn tất": 3,
+    "B trễ deadline (9 > 8)": 1,
+    "B trễ deadline (11 > 9)": 1,
+    "B trễ deadline (4 > 3)": 3,
+    "B trễ deadline (6 > 5)": 3,
+    "A trễ deadline (5 > 3)": 3
+  }
+}
