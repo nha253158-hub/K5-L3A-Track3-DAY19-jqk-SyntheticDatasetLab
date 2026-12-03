@@ -3,7 +3,6 @@ import argparse
 import collections
 import importlib
 import json
-import random
 import time
 import urllib.request
 from pathlib import Path
@@ -24,11 +23,25 @@ def read_rows(path):
 
 def check(adapter, task, output):
     result = adapter.verify(task, output)
+    if isinstance(result, tuple) and len(result) == 2:
+        result = dict(passed=result[0], reason=result[1])
     if not isinstance(result, dict) or type(result.get('passed')) is not bool:
         raise ValueError('verify must return {passed: bool, reason: str}')
     if not isinstance(result.get('reason'), str):
         raise ValueError('verify reason must be a string')
     return result
+
+
+def make_prompt(task):
+    return (
+        'Schedule jobs on ONE machine, available from time 0. Each job must appear '
+        'exactly once. Start times must be nonnegative JSON integers (not booleans). '
+        'Jobs cannot overlap. Each job must start at or after the finish of every '
+        'job in its after list, and finish at or before its deadline. '
+        'Return ONLY a JSON object with exactly this structure: '
+        '{"schedule": {"job_id": start_time, ...}}. No markdown or explanation. '
+        'Task: ' + json.dumps(task, ensure_ascii=False)
+    )
 
 
 def generate(args):
@@ -40,18 +53,18 @@ def generate(args):
     # Exclusive creation prevents accidentally overwriting an earlier experiment.
     with destination.open('x', encoding='utf-8') as f:
         for seed in range(args.start_seed, args.start_seed + args.tasks):
-            task = adapter.reset(seed)
-            prompt = adapter.make_prompt(task)
+            task = adapter.reset(seed, n=args.n, slack=args.slack)
+            prompt = make_prompt(task)
             for run in range(args.runs):
                 model_seed = seed * args.runs + run
-                row = dict(seed=seed, run=run, model_seed=model_seed, task=task,
+                row = dict(seed=seed, n=args.n, slack=args.slack, run=run, model_seed=model_seed, task=task,
                            prompt=prompt, output='', passed=False, reason='',
                            backend=args.backend, model=args.model, adapter=args.adapter,
                            temperature=args.temperature, status='ok')
                 started = time.monotonic()
                 try:
                     if args.backend == 'mock':
-                        row['output'] = json.dumps({'schedule': {'A': random.Random(model_seed).randrange(3)}})
+                        row['output'] = json.dumps({'schedule': {job['id']: 0 for job in task['jobs']}})
                     else:
                         payload = dict(model=args.model, prompt=prompt, stream=False,
                                        options=dict(seed=model_seed, temperature=args.temperature,
@@ -84,7 +97,7 @@ def summarize(args):
     rejected = [r for r in verified if not r['passed']]
     groups = collections.defaultdict(set)
     for r in verified:
-        groups[r['seed']].add(r['passed'])
+        groups[(r['seed'], r.get('n'), r.get('slack'))].add(r['passed'])
     report = dict(total_rows=len(rows), mock_rows=len(rows)-len(real), real_attempts=len(real),
                   verified_runs=len(verified), passed=len(accepted), failed=len(rejected),
                   errors=len(real)-len(verified),
@@ -151,6 +164,8 @@ def main():
     gen.add_argument('--url', default='http://localhost:11434')
     gen.add_argument('--tasks', type=int, default=10)
     gen.add_argument('--runs', type=int, default=3)
+    gen.add_argument('--n', type=int, default=5)
+    gen.add_argument('--slack', type=int, default=2)
     gen.add_argument('--start-seed', type=int, default=0)
     gen.add_argument('--temperature', type=float, default=0.7)
     gen.add_argument('--max-tokens', type=int, default=2048)
@@ -172,8 +187,8 @@ def main():
     redo.add_argument('--output', required=True)
     redo.set_defaults(func=reverify)
     args = parser.parse_args()
-    if args.command == 'generate' and (args.tasks < 1 or args.runs < 1):
-        parser.error('tasks and runs must be positive')
+    if args.command == 'generate' and (args.tasks < 1 or args.runs < 1 or args.n < 1 or args.slack < 0):
+        parser.error('tasks, runs, n must be positive; slack must be nonnegative')
     args.func(args)
 
 

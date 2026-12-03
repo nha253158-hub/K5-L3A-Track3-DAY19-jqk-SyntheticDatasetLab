@@ -1,20 +1,11 @@
 """Integration fixture only. NOT the team's scheduling environment/verifier."""
-import json
 
 
-def reset(seed):
-    return {'id': seed, 'activities': ['A'], 'slots': [0, 1], 'forbidden': {'A': [1]}}
-
-
-def make_prompt(task):
-    return ('Schedule every activity in one allowed slot, respecting forbidden slots. '
-            'Return only JSON: {"schedule": {"A": 0}}. Task: ' + json.dumps(task))
+def reset(seed, n=5, slack=2):
+    return {'seed': seed, 'n': n, 'slack': slack, 'jobs': [
+        {'id': f'J{i}', 'duration': 1, 'deadline': i + 1 + slack, 'after': []}
+        for i in range(n)]}
 
 
 def verify(task, output):
-    # Intentionally fake: checks only JSON syntax. Never use for final counts.
-    try:
-        json.loads(output)
-    except (ValueError, TypeError):
-        return {'passed': False, 'reason': 'mock_invalid_json'}
-    return {'passed': True, 'reason': 'mock_json_only_not_constraint_checked'}
+    return False, 'stub'

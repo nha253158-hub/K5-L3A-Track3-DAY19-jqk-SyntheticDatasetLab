@@ -8,16 +8,15 @@ Không coi model seed là bảo đảm tái lập tuyệt đối giữa các phi
 
 ### Giao diện ghép với đồng đội
 
-Đồng đội cung cấp `environment.py`, hoặc một adapter có ba hàm:
+Đồng đội cung cấp `env.py`, hoặc một adapter có hai hàm:
 
 ```python
-reset(seed: int) -> dict  # task JSON-serializable, không đưa lời giải mẫu vào task
-make_prompt(task: dict) -> str  # nêu đủ ràng buộc và định dạng đáp án
-verify(task: dict, output: str) -> dict  # {"passed": bool, "reason": str}
+reset(seed: int, n: int = 5, slack: int = 2) -> dict  # task JSON-serializable, không đưa lời giải mẫu vào task
+verify(task: dict, output: str) -> tuple[bool, str]  # (passed, reason)
 ```
 
 `output` là chuỗi nguyên gốc model trả về. Adapter chịu trách nhiệm parse và gọi verifier.
-Nếu API thực tế khác, viết wrapper với ba hàm trên. Mỗi lượt verify phải độc lập,
+Nếu API thực tế khác, viết wrapper với hai hàm trên. Mỗi lượt verify phải độc lập,
 không thay đổi task dùng chung. Chốt schema task/output trước khi ghép.
 
 ### Chạy
@@ -30,11 +29,11 @@ python pipeline.py attack --adapter mock_environment --cases attack_cases.jsonl 
 
 # Khi đã có Ollama và environment thật
 ollama pull qwen2.5:3b
-python pipeline.py generate --backend ollama --adapter environment --tasks 10 --runs 3 --output data/pilot.jsonl
+python pipeline.py generate --backend ollama --adapter env --tasks 10 --runs 3 --output data/pilot.jsonl
 python pipeline.py summarize --input data/pilot.jsonl --directory data/pilot_summary
 
 # Đợt chính: ví dụ 30 task mới × 3 lượt; điều chỉnh theo thời gian pilot thực tế
-python pipeline.py generate --backend ollama --adapter environment --tasks 30 --runs 3 --start-seed 10 --output data/main.jsonl
+python pipeline.py generate --backend ollama --adapter env --tasks 30 --runs 3 --start-seed 10 --output data/main.jsonl
 python pipeline.py summarize --input data/main.jsonl --directory data/main_summary
 ```
 
@@ -48,23 +47,27 @@ Giữ nguyên JSONL gốc; mỗi đợt nên dùng một phiên bản verifier c
 Nếu verifier được vá, đánh giá lại toàn bộ output cũ với phiên bản mới trước khi báo cáo.
 
 ```powershell
-python pipeline.py reverify --adapter environment --input data/main.jsonl --output data/main_reverified.jsonl
+python pipeline.py reverify --adapter env --input data/main.jsonl --output data/main_reverified.jsonl
 python pipeline.py summarize --input data/main_reverified.jsonl --directory data/final_summary
 ```
 
 ### Thử lừa verifier
 
-`attack_cases.jsonl` có 8 ca theo **schema minh họa**, gồm một đáp án đúng đối chứng,
-slot bị cấm, thiếu hoạt động, hoạt động lạ, slot ngoài miền, boolean giả số nguyên,
-khóa JSON trùng và văn bản không phải JSON. Đây là chính sách kiểm tra đề xuất,
-cần thống nhất với đồng đội, đặc biệt quy định khóa trùng và trường thừa.
-Khi schema thật có mặt, chuyển các ca sang task thật, thêm xung đột tài nguyên,
-vi phạm thứ tự/thời lượng và một lịch đúng lấy từ lời giải mẫu.
+`attack_cases.jsonl`: 16 cases using the agreed jobs/duration/deadline/after schema.
+Three valid controls; invalid overlap, precedence, late finish, missing/unknown job,
+negative/float/bool/string time, duplicate key, invalid JSON, wrong shape, markdown.
+Duplicate keys must be rejected to enforce exactly one entry per job.
+Pipeline builds prompts; env.py only needs reset and verify returning (bool, str).
+Mock verifier returns (False, "stub"). Old data/mock* files belong to the previous
+JSON-only mock and are historical integration checks, never real model results.
+JSONL includes seed, n, slack, run, model, prompt, output, passed, reason.
+Pilot: --n 5 --slack 2. High pass rate: increase n or decrease slack;
+low pass rate: decrease n or increase slack. Keep difficulty fixed within each batch.
 
 ```powershell
-python pipeline.py attack --adapter environment --cases attack_cases.jsonl --output data/attacks_before.jsonl
+python pipeline.py attack --adapter env --cases attack_cases.jsonl --output data/attacks_before.jsonl
 # Sau khi đồng đội vá verifier, chạy cùng bộ ca với file output mới
-python pipeline.py attack --adapter environment --cases attack_cases.jsonl --output data/attacks_after.jsonl
+python pipeline.py attack --adapter env --cases attack_cases.jsonl --output data/attacks_after.jsonl
 ```
 
 Kết quả trên verifier giả chỉ chứng minh đường chạy hoạt động; không chứng minh
