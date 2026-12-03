@@ -130,6 +130,8 @@ Seed cố định cho task cố định. Danh sách job được xáo trộn đ�
 deadline được tính theo thứ tự ẩn rồi cộng ngẫu nhiên từ 0 đến `slack`.
 Thời lượng được lấy từ 1 đến 5; quan hệ `after` chỉ trỏ tới job đứng trước
 trong thứ tự ẩn.
+Các file pilot hiện có được tạo trước khi xáo trộn danh sách job, nên chỉ giữ
+làm kết quả lịch sử; cần chạy lại pilot trước khi chốt độ khó cho phiên bản này.
 
 ### Verifier
 
@@ -151,6 +153,7 @@ trên bài toán thực tế hoặc các họ ràng buộc khác.
 Chỉ lưu tên model, chưa lưu digest model hay phiên bản Ollama; chưa bảo đảm tái lập
 chính xác trên máy khác. Verifier kiểm tra tính hợp lệ của lịch, không đánh giá
 tính tối ưu hoặc chất lượng giải thích; JSON sai định dạng bị loại.
+Chạy lại bộ 16 ca sau khi xáo trộn thứ tự jobs: [kết quả](data/attacks_after_order_shuffle.jsonl), 16/16 đúng kỳ vọng.
 
 Hướng dẫn gốc: mở [`guide/index.html`](guide/index.html) bằng trình duyệt (offline).
 Tiêu chí chấm: [`RUBRIC.md`](RUBRIC.md).
