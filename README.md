@@ -32,7 +32,7 @@ Chọn `n=3, slack=4`: đây là cấu hình duy nhất có PASS và có task v�
 
 ## Thử lừa verifier
 
-Bộ [`attack_cases.jsonl`](attack_cases.jsonl) có 17 ca: 3 lịch hợp lệ và 14 trường hợp sai, gồm chồng giờ, sai `after`, deadline, thiếu/thừa job, giờ boolean, khóa JSON trùng và JSON lồng sâu. Kết quả **17/17 đúng kỳ vọng**, không có lỗi thực thi hay chấp nhận sai: [JSONL](data/attacks_final.jsonl). Đây chỉ xác nhận các ca đã thử, không chứng minh verifier đúng với mọi đầu vào; chưa có bằng chứng trước/sau cho thấy bộ thử đã phát hiện lỗi verifier.
+Bộ [`attack_cases.jsonl`](attack_cases.jsonl) có 17 ca: 3 lịch hợp lệ và 14 trường hợp sai, gồm chồng giờ, sai `after`, deadline, thiếu/thừa job, giờ boolean, khóa JSON trùng và JSON lồng sâu. Kết quả **17/17 đúng kỳ vọng**, không có lỗi thực thi hay chấp nhận sai: [JSONL](data/attacks_final.jsonl). Đây chỉ xác nhận các ca đã thử, không chứng minh verifier đúng với mọi đầu vào; ca JSON lồng sâu từng làm verify crash (RecursionError, không PASS), đã vá ở commit 40765df
 
 ## Giới hạn
 
