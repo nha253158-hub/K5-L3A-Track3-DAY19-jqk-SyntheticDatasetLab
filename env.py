@@ -55,7 +55,7 @@ def verify(task: dict, output: str) -> tuple[bool, str]:
             return result
 
         data = json.loads(output, object_pairs_hook=reject_duplicate_keys)
-    except (json.JSONDecodeError, TypeError, ValueError) as exc:
+    except (json.JSONDecodeError, TypeError, ValueError, RecursionError) as exc:
         return False, f"JSON không hợp lệ: {exc}"
 
     if not isinstance(data, dict) or set(data) != {"schedule"}:
