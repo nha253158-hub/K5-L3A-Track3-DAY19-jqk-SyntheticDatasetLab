@@ -1,0 +1,30 @@
+{
+  "total_rows": 30,
+  "mock_rows": 0,
+  "real_attempts": 30,
+  "verified_runs": 29,
+  "passed": 0,
+  "failed": 29,
+  "errors": 1,
+  "pass_rate": 0.0,
+  "tasks_with_pass_and_fail": 0,
+  "rejection_reasons": {
+    "C trễ deadline (8 > 5)": 1,
+    "B trễ deadline (9 > 8)": 2,
+    "C trễ deadline (20 > 4)": 2,
+    "D trễ deadline (16 > 9)": 1,
+    "A bắt đầu trước khi E hoàn tất": 4,
+    "B trễ deadline (11 > 8)": 1,
+    "E và A bị chồng giờ": 1,
+    "D và A bị chồng giờ": 2,
+    "B bắt đầu trước khi A hoàn tất": 1,
+    "C và A bị chồng giờ": 3,
+    "B và C bị chồng giờ": 1,
+    "E bắt đầu trước khi A hoàn tất": 3,
+    "B và E bị chồng giờ": 1,
+    "D trễ deadline (10 > 9)": 1,
+    "JSON không hợp lệ: khóa JSON bị lặp: E": 2,
+    "A bắt đầu trước khi D hoàn tất": 2,
+    "B và A bị chồng giờ": 1
+  }
+}
