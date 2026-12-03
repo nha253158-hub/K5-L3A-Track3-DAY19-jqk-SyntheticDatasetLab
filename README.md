@@ -115,3 +115,32 @@ Mở [`guide/index.html`](guide/index.html) trong trình duyệt (chạy offline
 "hiểu thêm" có tương tác, công cụ, cách nộp, **24 tài liệu đọc thêm** và hỏi đáp.
 
 [![Guide tương tác LAB 19](assets/guide-preview.png)](guide/index.html)
+
+## Environment của nhóm Hà và Ánh
+
+### Task
+
+Đây là bài toán xếp lịch trên một máy. `reset(seed, n=5, slack=2)` trong
+[`env.py`](env.py) tạo task có dạng `{"seed", "n", "slack", "jobs"}`.
+Mỗi job có `id`, `duration`, `deadline` và danh sách `after`; output model cần
+là JSON `{"schedule":{"A":0,"B":7}}`, trong đó giá trị là giờ bắt đầu.
+Seed cố định cho task cố định. Thứ tự job trong task là thứ tự sinh ẩn; deadline
+là thời điểm hoàn tất theo thứ tự đó cộng ngẫu nhiên từ 0 đến `slack`.
+Thời lượng được lấy từ 1 đến 5; quan hệ `after` chỉ trỏ tới job đứng trước
+trong thứ tự ẩn.
+
+### Verifier
+
+`verify(task, output)` nhận text thô và trả `(passed, reason)`. PASS yêu cầu JSON
+hợp lệ với đúng khóa `schedule`, đủ ID job, giờ bắt đầu là số nguyên không âm,
+không trùng/thiếu/thừa job, không chồng lịch, tôn trọng `after` và hoàn thành
+trước hoặc đúng deadline. `reference_solution(task)` tạo lịch nối tiếp theo thứ
+tự sinh để làm lời giải tham chiếu.
+
+### Giới hạn
+
+Task nhỏ, thời lượng nguyên và chỉ có một máy; chưa mô hình hóa tài nguyên khác,
+thời gian chuyển đổi, ưu tiên hay nhiều nghiệm tối ưu. Lời giải tham chiếu dùng
+thứ tự sinh ẩn, nên chỉ phục vụ kiểm tra task/verifier chứ không phải lời giải
+mà model được cung cấp. Verifier kiểm tra tính hợp lệ của lịch, không đánh giá
+tính tối ưu hoặc chất lượng giải thích; JSON sai định dạng bị loại.
