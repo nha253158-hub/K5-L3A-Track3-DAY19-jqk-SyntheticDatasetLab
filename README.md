@@ -130,8 +130,8 @@ Seed cố định cho task cố định. Danh sách job được xáo trộn đ�
 deadline được tính theo thứ tự ẩn rồi cộng ngẫu nhiên từ 0 đến `slack`.
 Thời lượng được lấy từ 1 đến 5; quan hệ `after` chỉ trỏ tới job đứng trước
 trong thứ tự ẩn.
-Các file pilot hiện có được tạo trước khi xáo trộn danh sách job, nên chỉ giữ
-làm kết quả lịch sử; cần chạy lại pilot trước khi chốt độ khó cho phiên bản này.
+Các file `data/pilot*.jsonl` là kết quả lịch sử, được tạo trước khi xáo trộn
+danh sách job. Dùng các file `data/shuffled_*` để chọn cấu hình cho phiên bản hiện tại.
 
 ### Verifier
 
