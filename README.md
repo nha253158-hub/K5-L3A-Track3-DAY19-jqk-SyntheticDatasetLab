@@ -39,3 +39,14 @@ Bộ [`attack_cases.jsonl`](attack_cases.jsonl) có 17 ca: 3 lịch hợp lệ v
 Chỉ có 30 task chính, một model và một cấu hình; kết quả nhỏ, không đại diện cho khả năng tổng quát hóa. Pass rate thấp hơn baseline ngẫu nhiên. Bài toán chỉ có một máy, thời lượng nguyên, không có tài nguyên khác, thời gian chuyển đổi hay ưu tiên; chưa đánh giá tối ưu. Chỉ lưu tên model, không lưu digest hoặc phiên bản Ollama. Các file `data/pilot*.jsonl` cũ để thứ tự `jobs` làm lộ một lịch hợp lệ nên chỉ là kết quả lịch sử, không dùng cho phiên bản hiện tại.
 
 Hướng dẫn: [`guide/index.html`](guide/index.html) · Tiêu chí chấm: [`RUBRIC.md`](RUBRIC.md).
+
+## Tái chạy
+
+Yêu cầu Python 3.10+ và Ollama đã cài. Các lệnh PowerShell:
+
+```powershell
+ollama pull qwen2.5:3b
+python pipeline.py generate --backend ollama --adapter env --tasks 30 --runs 3 --n 3 --slack 4 --start-seed 100 --output data/main_recheck.jsonl
+python pipeline.py summarize --input data/main_recheck.jsonl --directory data/main_recheck_summary
+python pipeline.py attack --adapter env --cases attack_cases.jsonl --output data/attacks_recheck.jsonl
+```
