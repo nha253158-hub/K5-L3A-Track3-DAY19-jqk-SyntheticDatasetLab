@@ -120,8 +120,8 @@ có trong đáp án. Kết quả 16/16 chỉ xác nhận các ca đã thử, ch�
 [`env.py`](env.py) tạo task có dạng `{"seed", "n", "slack", "jobs"}`.
 Mỗi job có `id`, `duration`, `deadline` và danh sách `after`; output model cần
 là JSON `{"schedule":{"A":0,"B":7}}`, trong đó giá trị là giờ bắt đầu.
-Seed cố định cho task cố định. Thứ tự job trong task là thứ tự sinh; deadline
-là thời điểm hoàn tất theo thứ tự đó cộng ngẫu nhiên từ 0 đến `slack`.
+Seed cố định cho task cố định. Danh sách job được xáo trộn độc lập sau khi sinh;
+deadline được tính theo thứ tự ẩn rồi cộng ngẫu nhiên từ 0 đến `slack`.
 Thời lượng được lấy từ 1 đến 5; quan hệ `after` chỉ trỏ tới job đứng trước
 trong thứ tự ẩn.
 

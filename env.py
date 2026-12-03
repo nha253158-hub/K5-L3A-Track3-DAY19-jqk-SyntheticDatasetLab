@@ -1,5 +1,6 @@
 import json
 import random
+from itertools import permutations
 
 
 def reset(seed: int, n: int = 5, slack: int = 2) -> dict:
@@ -38,6 +39,7 @@ def reset(seed: int, n: int = 5, slack: int = 2) -> dict:
             "after": after,
         })
 
+    rng.shuffle(jobs)
     return {"seed": seed, "n": n, "slack": slack, "jobs": jobs}
 
 
@@ -101,10 +103,18 @@ def verify(task: dict, output: str) -> tuple[bool, str]:
 
 
 def reference_solution(task: dict) -> str:
-    """Return a valid serial schedule in the hidden generation order."""
-    schedule = {}
-    time = 0
-    for job in task["jobs"]:
-        schedule[job["id"]] = time
-        time += job["duration"]
-    return json.dumps({"schedule": schedule})
+    """Find a valid serial schedule for these small generated tasks."""
+    jobs = task["jobs"]
+    for order in permutations(jobs):
+        schedule = {}
+        time = 0
+        for job in order:
+            if any(dep not in schedule for dep in job["after"]):
+                break
+            schedule[job["id"]] = time
+            time += job["duration"]
+            if time > job["deadline"]:
+                break
+        else:
+            return json.dumps({"schedule": schedule})
+    raise ValueError("task không có lịch tham chiếu hợp lệ")
