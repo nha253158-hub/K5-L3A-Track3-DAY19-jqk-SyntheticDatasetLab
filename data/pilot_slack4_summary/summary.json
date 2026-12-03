@@ -1,0 +1,24 @@
+{
+  "total_rows": 30,
+  "mock_rows": 0,
+  "real_attempts": 30,
+  "verified_runs": 30,
+  "passed": 3,
+  "failed": 27,
+  "errors": 0,
+  "pass_rate": 0.1,
+  "tasks_with_pass_and_fail": 0,
+  "rejection_reasons": {
+    "A và E bị chồng giờ": 4,
+    "C và D bị chồng giờ": 6,
+    "D và E bị chồng giờ": 2,
+    "A và C bị chồng giờ": 1,
+    "A và D bị chồng giờ": 2,
+    "D và C bị chồng giờ": 3,
+    "E và A bị chồng giờ": 2,
+    "E và D bị chồng giờ": 1,
+    "E và C bị chồng giờ": 3,
+    "A và B bị chồng giờ": 1,
+    "E và B bị chồng giờ": 2
+  }
+}

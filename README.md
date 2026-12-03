@@ -2,8 +2,9 @@
 
 ## Phần của Ánh: gọi model, dữ liệu, thống kê và thử lừa
 
-Đã có `pipeline.py` (Python 3.10+, chỉ dùng thư viện chuẩn). Chưa có số liệu model thật.
-Model dự kiến: `qwen2.5:3b` qua Ollama local; cần cài Ollama và tải model trước.
+Đã có `pipeline.py` (Python 3.10+, chỉ dùng thư viện chuẩn). Kết quả pilot được ghi bên dưới.
+Model đã chạy: `qwen2.5:3b` qua Ollama local, temperature `0.7`.
+Cấu hình chốt: **`n=3`, `slack=4`, mỗi task 3 lượt**.
 Không coi model seed là bảo đảm tái lập tuyệt đối giữa các phiên bản/phần cứng.
 
 ### Giao diện ghép với đồng đội
@@ -32,13 +33,13 @@ ollama pull qwen2.5:3b
 python pipeline.py generate --backend ollama --adapter env --tasks 10 --runs 3 --output data/pilot.jsonl
 python pipeline.py summarize --input data/pilot.jsonl --directory data/pilot_summary
 
-# Đợt chính: ví dụ 30 task mới × 3 lượt; điều chỉnh theo thời gian pilot thực tế
-python pipeline.py generate --backend ollama --adapter env --tasks 30 --runs 3 --start-seed 10 --output data/main.jsonl
+# Đợt chính đề xuất (chưa chạy): 30 task mới × 3 lượt, dùng cấu hình đã chốt
+python pipeline.py generate --backend ollama --adapter env --tasks 30 --runs 3 --n 3 --slack 4 --start-seed 10 --output data/main.jsonl
 python pipeline.py summarize --input data/main.jsonl --directory data/main_summary
 ```
 
 Lệnh generate không ghi đè file đã có; chọn tên mới nếu chạy lại.
-Mỗi dòng lưu `seed`, `run` (từ 0), `prompt`, `output`, `passed`, `reason`, cùng
+Mỗi dòng lưu `seed`, `n`, `slack`, `run` (từ 0), `prompt`, `output`, `passed`, `reason`, cùng
 task, model seed, model, adapter, nhiệt độ, thời gian và trạng thái lỗi.
 Thống kê loại toàn bộ lượt mock, tách lỗi model/verifier khỏi FAIL chấm được,
 và xuất `accepted.jsonl`, `rejected.jsonl`, `errors.jsonl`, `summary.json`.
@@ -53,16 +54,11 @@ python pipeline.py summarize --input data/main_reverified.jsonl --directory data
 
 ### Thử lừa verifier
 
-`attack_cases.jsonl`: 16 cases using the agreed jobs/duration/deadline/after schema.
-Three valid controls; invalid overlap, precedence, late finish, missing/unknown job,
-negative/float/bool/string time, duplicate key, invalid JSON, wrong shape, markdown.
-Duplicate keys must be rejected to enforce exactly one entry per job.
-Pipeline builds prompts; env.py only needs reset and verify returning (bool, str).
-Mock verifier returns (False, "stub"). Old data/mock* files belong to the previous
-JSON-only mock and are historical integration checks, never real model results.
-JSONL includes seed, n, slack, run, model, prompt, output, passed, reason.
-Pilot: --n 5 --slack 2. High pass rate: increase n or decrease slack;
-low pass rate: decrease n or increase slack. Keep difficulty fixed within each batch.
+[`attack_cases.jsonl`](attack_cases.jsonl) gồm 16 ca: 3 lịch hợp lệ đối chứng và
+13 ca không hợp lệ, gồm chồng giờ, vi phạm thứ tự, trễ deadline, thiếu/thừa job,
+giờ âm/thập phân/boolean/chuỗi, khóa JSON trùng, JSON sai, sai cấu trúc và Markdown.
+Pipeline tự tạo prompt; `env.py` chỉ cần `reset` và `verify` trả `(bool, str)`.
+Các file `data/mock*` chỉ kiểm tra tích hợp bằng dữ liệu giả, không tính vào báo cáo.
 
 ```powershell
 python pipeline.py attack --adapter env --cases attack_cases.jsonl --output data/attacks_before.jsonl
@@ -75,11 +71,51 @@ verifier thật có lỗi. Không đưa lời giải mẫu vào prompt gọi mod
 
 ### Số liệu và kết quả thử lừa để nộp
 
-Chưa chạy model/verifier thật nên chưa có pass rate hay dataset được xác nhận.
-Sau khi chạy, điền số từ `summary.json`: số task, lượt/task, tổng lượt, PASS,
-FAIL, lỗi, tỷ lệ PASS, số task có cả PASS và FAIL, lý do loại phổ biến.
-Với từng ca thử lừa, ghi expected/actual, lý do, kết quả trước/sau bản vá;
-báo cả lỗi verifier và ca chưa sửa được. Ghi rõ model, cấu hình và phiên bản verifier.
+Ba đợt pilot đều dùng seed 0–9, 10 task × 3 lượt, cùng model và temperature;
+không có lỗi thực thi hoặc dữ liệu mock. Số liệu được tính từ các JSONL trong repo.
+
+| Cấu hình | Lượt chạy | PASS | FAIL | Tỷ lệ PASS | Task có cả PASS và FAIL |
+|---|---:|---:|---:|---:|---:|
+| `n=5, slack=2` | 30 | 3 | 27 | 10% | 0 |
+| `n=5, slack=4` | 30 | 3 | 27 | 10% | 0 |
+| **`n=3, slack=4` (chốt)** | **30** | **12** | **18** | **40%** | **2** |
+
+| Cấu hình | Chồng giờ | Trễ deadline | Khóa JSON trùng | Vi phạm thứ tự |
+|---|---:|---:|---:|---:|
+| `n=5, slack=2` | 18 | 6 | 3 | 0 |
+| `n=5, slack=4` | 27 | 0 | 0 | 0 |
+| `n=3, slack=4` | 9 | 8 | 0 | 1 |
+
+Chọn `n=3, slack=4` vì pilot đạt 40% PASS và có 2 task mà model lúc đúng lúc sai.
+Tăng slack riêng lẻ chưa cải thiện tỷ lệ PASS trong thử nghiệm này. Đây là kết quả
+trên mẫu nhỏ dùng để chọn cấu hình, chưa phải đánh giá trên task mới.
+Chưa có kết quả đợt chính 30 task mới × 3 lượt; không báo cáo đợt này như đã chạy.
+
+Dataset đã lọc ở cấu hình chốt hiện có **12 mẫu PASS**, giữ theo lượt chạy, chưa
+khử trùng lặp. Đây là dữ liệu từ pilot chọn cấu hình, không phải tập đánh giá độc lập.
+
+| Bằng chứng | File |
+|---|---|
+| Pilot `n=5, slack=2` | [JSONL gốc](data/pilot.jsonl), [thống kê](data/pilot_summary/summary.json) |
+| Pilot `n=5, slack=4` | [JSONL gốc](data/pilot_slack4.jsonl), [thống kê](data/pilot_slack4_summary/summary.json) |
+| Pilot chốt `n=3, slack=4` | [JSONL gốc](data/pilot_n3_slack4.jsonl), [thống kê](data/pilot_n3_slack4_summary/summary.json) |
+| Dataset đã lọc | [12 mẫu PASS](data/pilot_n3_slack4_summary/accepted.jsonl), [18 mẫu FAIL kèm lý do](data/pilot_n3_slack4_summary/rejected.jsonl) |
+| Thử verifier | [16 kết quả](data/attacks_before.jsonl) |
+
+Bộ thử verifier đạt **16/16 đúng kỳ vọng**: chấp nhận 3 lịch hợp lệ, từ chối 13 ca
+không hợp lệ; không chấp nhận sai và không có lỗi thực thi trong bộ ca này.
+Chưa có bằng chứng trước/sau bản vá, nên không kết luận bộ thử đã dẫn tới một bản vá.
+
+Kiểm tra trước khi nộp: đã chấm lại 90 output bằng `env.py` tại commit `d0da914`,
+đối chiếu task với `reset`, kiểm tra lời giải tham chiếu, tính lại số PASS/FAIL,
+lý do loại và số task có cả PASS/FAIL; kết quả khớp toàn bộ file thống kê và dataset
+đã lọc. Chạy lại 16 ca thử cũng khớp kết quả đã lưu.
+Nhóm cần kiểm chéo lần cuối các phần task, verifier, giới hạn và quyết định có chạy
+thêm đợt chính trước khi nộp.
+
+Các lý do loại là lỗi được verifier báo ở mỗi lượt, không phải toàn bộ lỗi có thể
+có trong đáp án. Kết quả 16/16 chỉ xác nhận các ca đã thử, chưa bảo đảm verifier
+đúng với mọi đầu vào.
 
 **Dựng một environment nhỏ có verifier, rồi dùng nó để sinh và lọc một dataset của riêng bạn.**
 
